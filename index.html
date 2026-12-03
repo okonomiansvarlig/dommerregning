@@ -258,19 +258,11 @@ tr.rad-eksportert:hover { opacity: 1; }
 
     <!-- Kampinfo -->
     <div class="form-section-label">Kampinfo</div>
-    <div class="form-2col">
-      <div class="form-row">
-        <label>Idrett<span class="req">*</span></label>
-        <select id="f_idrett" onchange="onIdirettChange()" required>
-          <option value="">Velg idrett…</option>
-        </select>
-      </div>
-      <div class="form-row" id="rowAarstall">
-        <label>Årsklasse<span class="req">*</span></label>
-        <select id="f_aarstall" onchange="updateHonorar()" required>
-          <option value="">Velg årsklasse…</option>
-        </select>
-      </div>
+    <div class="form-row">
+      <label>Idrett<span class="req">*</span></label>
+      <select id="f_idrett" onchange="onIdirettChange()" required>
+        <option value="">Velg idrett…</option>
+      </select>
     </div>
     <div class="form-row" id="bandyTypeRow" style="display:none">
       <label>Hva har du dømt?<span class="req">*</span></label>
@@ -278,6 +270,12 @@ tr.rad-eksportert:hover { opacity: 1; }
         <option value="">Velg…</option>
         <option value="enkelt">Enkeltkamp</option>
         <option value="serie">Serierunde</option>
+      </select>
+    </div>
+    <div class="form-row" id="rowAarstall">
+      <label>Årsklasse<span class="req">*</span></label>
+      <select id="f_aarstall" onchange="updateHonorar()" required>
+        <option value="">Velg årsklasse…</option>
       </select>
     </div>
     <div class="form-row" id="serieBox" style="display:none">
