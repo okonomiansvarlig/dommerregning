@@ -626,9 +626,9 @@ async function loadAvdelinger() {
   byggIdrettValg();
 }
 const IDRETT_FARGER = {
-  'fotball':  {bg:'#b4e8c1', kant:'#4caf68'},
-  'håndball': {bg:'#d8c6f6', kant:'#8f6ad8'},
-  'bandy':    {bg:'#b6dbf6', kant:'#4a9ad8'},
+  'fotball':  {bg:'#c6ecd1', kant:'#4caf68'},
+  'håndball': {bg:'#e3d5f8', kant:'#8f6ad8'},
+  'bandy':    {bg:'#c8e3f7', kant:'#4a9ad8'},
 };
 const EKSTRA_FARGER = [
   {bg:'#fbdcea', kant:'#e07fae'},
@@ -647,7 +647,7 @@ function byggFargeLegend() {
   el.innerHTML = avdelinger.map(a => {
     const f = idrettFarge(a.navn);
     return `<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:4px;background:${f.bg};border:1px solid ${f.kant}"></span>${esc(a.navn)}</span>`;
-  }).join('') + `<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:4px;background:var(--yellow-light);border:1px solid #e5c95a"></span>Mulig duplikat</span>`;
+  }).join('') + `<span style="display:inline-flex;align-items:center;gap:6px"><i class="ti ti-alert-triangle-filled" style="font-size:16px;color:#dc2626"></i>Mulig duplikat (klikk for å fjerne)</span>`;
 }
 function byggIdrettValg() {
   byggFargeLegend();
@@ -1123,7 +1123,6 @@ function renderStats() {
   const sumNy   = allRegninger.filter(r => r.status === 'ny').reduce((a,r)=>a+Number(r.honorar||0),0);
   const sumGodkjent = allRegninger.filter(r => r.status === 'godkjent').reduce((a,r)=>a+Number(r.honorar||0),0);
   const sumAll  = allRegninger.reduce((a,r)=>a+Number(r.honorar||0),0);
-  const dupCount = duplikatPar(allRegninger);
   document.getElementById('statsRow').innerHTML = `
     <div class="stat-card">
       <div class="stat-label">Nye regninger</div>
@@ -1143,12 +1142,7 @@ function renderStats() {
       <div class="stat-label">Totalt (filter)</div>
       <div class="stat-val">${kr(sumAll)}</div>
       <div class="stat-sub">${allRegninger.length} regninger</div>
-    </div>
-    ${dupCount > 0 ? `<div class="stat-card" style="border-color:var(--yellow-border);background:var(--yellow-light)">
-      <div class="stat-label" style="color:var(--yellow-text)">⚠️ Mulige duplikater</div>
-      <div class="stat-val" style="color:var(--yellow-text)">${dupCount}</div>
-      <div class="stat-sub" style="color:var(--yellow-text)">Sjekk disse</div>
-    </div>` : ''}`;
+    </div>`;
 }
 
 function dupKey(r) {
@@ -1162,6 +1156,7 @@ function dupKey(r) {
 }
 
 function isDuplikat(r, alle) {
+  if (r.duplikat_ok) return false;
   const key = dupKey(r);
   return alle.some(x => x.id !== r.id && dupKey(x) === key);
 }
@@ -1186,13 +1181,13 @@ function renderOversikt() {
   tbody.innerHTML = allRegninger.map(r => {
     const dup = isDuplikat(r, allRegninger);
     return `
-    <tr class="fargerad ${r.status==='eksportert' ? 'rad-eksportert' : ''}" style="background:${dup ? 'var(--yellow-light)' : idrettFarge(r.idrett).bg}">
+    <tr class="fargerad ${r.status==='eksportert' ? 'rad-eksportert' : ''}" style="background:${idrettFarge(r.idrett).bg}">
       <td style="width:32px">
         <input type="checkbox" class="rad-cb" value="${r.id}" data-status="${r.status}" onchange="oppdaterBulkBar()" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"/>
       </td>
       <td>
         <span class="dot ${r.status==='ny'?'dot-orange':r.status==='godkjent'?'dot-blue':r.status==='eksportert'?'dot-gray':'dot-red'}"></span>
-        ${dup ? '<span title="Mulig duplikat" style="font-size:14px;cursor:default">⚠️</span>' : ''}
+        ${dup ? `<button title="Mulig duplikat – klikk for å se" onclick="duplikatDialog('${r.id}')" style="background:none;border:none;padding:0;margin-left:2px;cursor:pointer;line-height:1"><i class="ti ti-alert-triangle-filled" style="font-size:22px;color:#dc2626"></i></button>` : ''}
       </td>
       <td>
         <strong>${esc(r.dommer_etternavn || '')} ${esc(r.dommer_fornavn || r.dommer_navn || '')}</strong><br>
@@ -1300,6 +1295,27 @@ window._doOppdater = async function(id, nyStatus) {
   const { error } = await sb.from('dommerregninger').update({status: nyStatus, behandlet_av: currentUser?.email || ''}).eq('id', id);
   if (error) { showToast('Feil – prøv igjen'); return; }
   showToast(nyStatus === 'godkjent' ? 'Regning godkjent' : 'Regning avvist');
+  await loadOversikt();
+};
+
+function duplikatDialog(id) {
+  const r = allRegninger.find(x => x.id === id);
+  if (!r) return;
+  const n = allRegninger.filter(x => dupKey(x) === dupKey(r)).length;
+  openModal('Mulig duplikat', `${n} regninger har samme dommer, dato, kamp og årsklasse. Hvis dette ikke er et duplikat, kan du fjerne varselet.`, [
+    {label:'Lukk', cls:'btn-outline', fn:'closeModal()'},
+    {label:'Ikke duplikat', cls:'btn-primary', fn:`_doIkkeDuplikat('${id}')`},
+  ]);
+}
+window._doIkkeDuplikat = async function(id) {
+  closeModal();
+  const r = allRegninger.find(x => x.id === id);
+  if (!r) return;
+  const key = dupKey(r);
+  const ids = allRegninger.filter(x => dupKey(x) === key).map(x => x.id);
+  const { error } = await sb.from('dommerregninger').update({duplikat_ok: true}).in('id', ids);
+  if (error) { showToast('Kunne ikke fjerne varselet – kjør SQL-en for duplikat_ok'); console.error(error); return; }
+  showToast('Varsel fjernet');
   await loadOversikt();
 };
 
