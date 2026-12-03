@@ -265,18 +265,30 @@ tr.rad-eksportert:hover { opacity: 1; }
           <option value="">Velg idrett…</option>
         </select>
       </div>
-      <div class="form-row">
+      <div class="form-row" id="rowAarstall">
         <label>Årsklasse<span class="req">*</span></label>
         <select id="f_aarstall" onchange="updateHonorar()" required>
           <option value="">Velg årsklasse…</option>
         </select>
       </div>
     </div>
+    <div class="form-row" id="bandyTypeRow" style="display:none">
+      <label>Hva har du dømt?<span class="req">*</span></label>
+      <select id="f_bandytype" onchange="onBandyTypeChange()">
+        <option value="">Velg…</option>
+        <option value="enkelt">Enkeltkamp</option>
+        <option value="serie">Serierunde</option>
+      </select>
+    </div>
+    <div class="form-row" id="serieBox" style="display:none">
+      <label>Antall kamper dømt<span class="req">*</span></label>
+      <div id="serieTabell"></div>
+    </div>
     <div class="form-row">
-      <label>Kampdato<span class="req">*</span></label>
+      <label id="lblDato">Kampdato<span class="req">*</span></label>
       <input type="date" id="f_dato" required/>
     </div>
-    <div class="form-2col">
+    <div class="form-2col" id="rowLag">
       <div class="form-row">
         <label>Hjemmelag<span class="req">*</span></label>
         <input type="text" id="f_hjemme" placeholder="" required/>
@@ -668,7 +680,46 @@ function getSatserForIdrett(idrett) {
   return satser[idrett] || [];
 }
 
+// ── BANDY: enkeltkamp / serierunde ──
+function erSerie() {
+  return document.getElementById('f_idrett')?.value === 'Bandy' &&
+         document.getElementById('f_bandytype')?.value === 'serie';
+}
+function visSkjemaDeler() {
+  const bandy = document.getElementById('f_idrett')?.value === 'Bandy';
+  const serie = erSerie();
+  const vis = (id, on) => { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
+  vis('bandyTypeRow', bandy);
+  vis('rowAarstall', !serie);
+  vis('rowLag', !serie);
+  vis('serieBox', serie);
+  const l = document.getElementById('lblDato');
+  if (l) l.innerHTML = (serie ? 'Dato for serierunden' : 'Kampdato') + '<span class="req">*</span>';
+}
+function byggSerieTabell() {
+  const el = document.getElementById('serieTabell');
+  if (!el) return;
+  el.innerHTML = getSatserForIdrett('Bandy').map((s, i) => `
+    <div class="sats-row" style="max-width:320px">
+      <span class="sats-name">${esc(s.aarstall)} <span style="color:var(--text3);font-weight:400">(${s.sats} kr)</span></span>
+      <input class="sats-input" type="number" min="0" max="99" step="1" value="0" id="sr_${i}" oninput="updateHonorar()"/>
+      <span class="sats-kr" style="width:auto">kamper</span>
+    </div>`).join('');
+}
+function serieValg() {
+  return getSatserForIdrett('Bandy').map((s, i) => ({
+    aarstall: s.aarstall, sats: s.sats,
+    antall: Math.max(0, parseInt(document.getElementById('sr_' + i)?.value) || 0)
+  })).filter(x => x.antall > 0);
+}
+function onBandyTypeChange() {
+  byggSerieTabell();
+  visSkjemaDeler();
+  updateHonorar();
+}
+
 function buildAarsklasseSelect(idrett) {
+  visSkjemaDeler();
   const sel = document.getElementById('f_aarstall');
   if (!sel) return;
   sel.innerHTML = '<option value="">Velg årsklasse…</option>';
@@ -704,7 +755,9 @@ function buildAarsklasseSelect(idrett) {
 function onIdirettChange() {
   const idrett = document.getElementById('f_idrett').value;
   document.getElementById('f_aarstall').value = '';
+  const bt = document.getElementById('f_bandytype'); if (bt) bt.value = '';
   buildAarsklasseSelect(idrett);
+  byggSerieTabell();
 }
 
 function updateHonorar() {
@@ -712,6 +765,14 @@ function updateHonorar() {
   const val    = document.getElementById('f_aarstall')?.value;
   const box    = document.getElementById('honorarBox');
   if (!box) return;
+  if (erSerie()) {
+    const v = serieValg();
+    const sum = v.reduce((t, x) => t + x.antall * x.sats, 0);
+    box.innerHTML = v.length
+      ? `<span class="honorar-label">Honorar (${v.reduce((t,x)=>t+x.antall,0)} kamper)</span><span class="honorar-amount">${sum} kr</span>`
+      : `<span class="honorar-label">Honorar</span><span class="honorar-empty">Fyll inn antall kamper</span>`;
+    return;
+  }
   const liste  = getSatserForIdrett(idrett);
   const funnet = liste.find(s => s.aarstall === val);
   if (funnet && funnet.sats > 0) {
@@ -746,7 +807,9 @@ function resetForm() {
   });
   document.getElementById('f_idrett').value = '';
   document.getElementById('f_aarstall').value = '';
+  const bt = document.getElementById('f_bandytype'); if (bt) bt.value = '';
   buildAarsklasseSelect('');
+  byggSerieTabell();
   document.getElementById('f_dato').value = new Date().toISOString().slice(0,10);
   updateHonorar();
   document.getElementById('publicForm').style.display = 'flex';
@@ -770,10 +833,24 @@ async function submitForm() {
   const tlf      = document.getElementById('f_tlf').value.trim();
   const konto    = document.getElementById('f_konto').value.trim();
   const dato     = document.getElementById('f_dato').value;
-  const hjemme   = document.getElementById('f_hjemme').value.trim();
-  const borte    = document.getElementById('f_borte').value.trim();
   const idrett   = document.getElementById('f_idrett').value;
-  const aarskl   = document.getElementById('f_aarstall').value;
+  const serie    = erSerie();
+  const bandyType = document.getElementById('f_bandytype')?.value;
+  let hjemme = document.getElementById('f_hjemme').value.trim();
+  let borte  = document.getElementById('f_borte').value.trim();
+  let aarskl = document.getElementById('f_aarstall').value;
+  let serieHonorar = 0;
+
+  if (idrett === 'Bandy' && !bandyType) {
+    err.textContent = 'Velg om du har dømt enkeltkamp eller serierunde.'; err.style.display = 'block'; return;
+  }
+  if (serie) {
+    const v = serieValg();
+    if (!v.length) { err.textContent = 'Fyll inn antall kamper dømt.'; err.style.display = 'block'; return; }
+    aarskl = 'Serierunde: ' + v.map(x => `${x.antall} x ${x.aarstall}`).join(', ');
+    serieHonorar = v.reduce((t, x) => t + x.antall * x.sats, 0);
+    hjemme = 'Serierunde'; borte = '–';
+  }
 
   if (!fornavn || !etternavn || !epost || !tlf || !konto || !dato || !hjemme || !borte || !idrett || !aarskl) {
     err.textContent = 'Fyll ut alle feltene.'; err.style.display = 'block'; return;
@@ -790,7 +867,7 @@ async function submitForm() {
 
   const satsListe = getSatserForIdrett(idrett);
   const satsObj = satsListe.find(s => s.aarstall === aarskl);
-  const honorar = satsObj ? satsObj.sats : 0;
+  const honorar = serie ? serieHonorar : (satsObj ? satsObj.sats : 0);
 
   btn.disabled = true; btn.textContent = 'Sender…';
 
