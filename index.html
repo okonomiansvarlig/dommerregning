@@ -626,18 +626,19 @@ async function loadAvdelinger() {
   byggIdrettValg();
 }
 const IDRETT_FARGER = {
-  'Fotball':  {bg:'#ecf9ef', kant:'#7ccf91'},
-  'Håndball': {bg:'#f4eefe', kant:'#b79be6'},
-  'Bandy':    {bg:'#e4f6f7', kant:'#6cc3c9'},
+  'fotball':  {bg:'#d4f1dc', kant:'#5cbf78'},
+  'håndball': {bg:'#e3d6fa', kant:'#9a78dc'},
+  'bandy':    {bg:'#c9eef3', kant:'#4fb8c4'},
 };
 const EKSTRA_FARGER = [
-  {bg:'#fdeef5', kant:'#e59ac0'},
-  {bg:'#eef1fb', kant:'#97a6e0'},
-  {bg:'#f3f6e2', kant:'#b5c566'},
+  {bg:'#fbdcea', kant:'#e07fae'},
+  {bg:'#dbe2fa', kant:'#7f93e0'},
+  {bg:'#e8efc4', kant:'#a3b84a'},
 ];
 function idrettFarge(idrett) {
-  if (IDRETT_FARGER[idrett]) return IDRETT_FARGER[idrett];
-  const i = Math.max(0, avdelinger.findIndex(a => a.navn === idrett));
+  const nokkel = String(idrett || '').trim().toLowerCase();
+  if (IDRETT_FARGER[nokkel]) return IDRETT_FARGER[nokkel];
+  const i = Math.max(0, avdelinger.findIndex(a => a.navn.trim().toLowerCase() === nokkel));
   return EKSTRA_FARGER[i % EKSTRA_FARGER.length];
 }
 function byggFargeLegend() {
