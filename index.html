@@ -277,8 +277,6 @@ tr.rad-eksportert:hover { opacity: 1; }
         <label>Idrett<span class="req">*</span></label>
         <select id="f_idrett" onchange="onIdirettChange()" required>
           <option value="">Velg idrett…</option>
-          <option value="Fotball">Fotball</option>
-          <option value="Håndball">Håndball</option>
         </select>
       </div>
       <div class="form-row">
@@ -424,8 +422,6 @@ tr.rad-eksportert:hover { opacity: 1; }
           </select>
           <select class="filter-select" id="fil_idrett" onchange="loadOversikt()">
             <option value="">Alle idretter</option>
-            <option value="Fotball">Fotball</option>
-            <option value="Håndball">Håndball</option>
           </select>
           <select class="filter-select" id="fil_aar" onchange="loadOversikt()">
             <option value="">Alle årsklasser</option>
@@ -436,8 +432,8 @@ tr.rad-eksportert:hover { opacity: 1; }
         <div id="bulkBar" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:.75rem;padding:10px 12px;background:var(--blue-light);border:1px solid var(--blue-border);border-radius:10px">
           <span id="bulkCount" style="font-size:13px;font-weight:600;color:var(--blue);flex:1"></span>
           <button class="btn btn-green btn-sm" id="bulkGodkjennBtn" onclick="bulkOppdater('godkjent')"><i class="ti ti-check"></i>Godkjenn valgte</button>
-          <button class="btn btn-sm" id="bulkAvvisBtn" style="background:var(--red-light);color:var(--red);border:1px solid var(--red-border)" onclick="bulkOppdater('avvist')"><i class="ti ti-x"></i>Avvis valgte</button>
-          <button class="btn btn-sm" style="background:var(--card);color:var(--red);border:1px solid var(--red-border)" onclick="bulkSlett()"><i class="ti ti-trash"></i>Slett valgte</button>
+          <button class="btn btn-outline btn-sm" id="bulkAvvisBtn" style="background:var(--red-light);color:var(--red);border:1px solid var(--red-border)" onclick="bulkOppdater('avvist')"><i class="ti ti-x"></i>Avvis valgte</button>
+          <button class="btn btn-outline btn-sm" style="background:var(--card);color:var(--red);border:1px solid var(--red-border)" onclick="bulkSlett()"><i class="ti ti-trash"></i>Slett valgte</button>
           <button class="btn btn-outline btn-sm" onclick="velgAlle(false)"><i class="ti ti-square"></i>Fjern valg</button>
         </div>
         <div class="table-wrap">
@@ -510,9 +506,17 @@ tr.rad-eksportert:hover { opacity: 1; }
       <div id="page_satser" class="page">
         <div class="page-title">Dommerhonorar – satser</div>
         <div class="card">
-          <div style="font-size:13px;color:var(--text3);margin-bottom:1rem">Satsene brukes automatisk i dommerskjemaet basert på årsklasse.</div>
+          <div style="font-size:13px;color:var(--text3);margin-bottom:1rem">Satsene brukes automatisk i dommerskjemaet basert på årsklasse. Husk å trykke «Lagre satser» etter endringer.</div>
           <div id="satsListe"></div>
           <button class="btn btn-primary" style="margin-top:1rem" onclick="lagreSatser()"><i class="ti ti-device-floppy"></i>Lagre satser</button>
+        </div>
+        <div class="card" style="margin-top:1rem">
+          <div style="font-size:14px;font-weight:600;margin-bottom:.6rem">Ny avdeling</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="text" id="nyAvdNavn" placeholder="Navn (f.eks. Bandy)" style="width:200px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"/>
+            <input type="number" id="nyAvdNr" placeholder="Nr" min="0" style="width:80px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px"/>
+            <button class="btn btn-primary" onclick="leggTilAvdeling()"><i class="ti ti-plus"></i>Opprett avdeling</button>
+          </div>
         </div>
       </div>
 
@@ -597,6 +601,29 @@ const DEFAULT_SATSER = {
 };
 
 let satser = { ...DEFAULT_SATSER };
+let avdelinger = [{nr:4,navn:'Fotball'},{nr:6,navn:'Håndball'}];
+function avdNr(idrett) {
+  const a = avdelinger.find(x => x.navn === idrett);
+  return a ? String(a.nr) : (idrett || '');
+}
+async function loadAvdelinger() {
+  try {
+    const { data, error } = await sb.from('dommerhonorar_avdelinger').select('*').order('sort_order').order('nr');
+    if (!error && data && data.length) avdelinger = data.map(r => ({nr:r.nr, navn:r.navn}));
+  } catch(e) { console.error('loadAvdelinger feil:', e); }
+  byggIdrettValg();
+}
+function byggIdrettValg() {
+  const fyll = (id, tom) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${tom}</option>` + avdelinger.map(a => `<option value="${esc(a.navn)}">${esc(a.navn)}</option>`).join('');
+    sel.value = cur;
+  };
+  fyll('f_idrett', 'Velg idrett…');
+  fyll('fil_idrett', 'Alle idretter');
+}
 let allRegninger = [];
 let oversiktLogg = {};
 let currentUser = null;
@@ -605,6 +632,7 @@ let currentUser = null;
 async function init() {
   // Check URL: ?admin → show login
   const isAdmin = location.search.includes('admin') || location.hash === '#admin';
+  await loadAvdelinger();
   await loadSatserFraDB();
 
   const { data: { session } } = await sb.auth.getSession();
@@ -1069,7 +1097,7 @@ function renderOversikt() {
         <span style="font-size:11px;color:var(--text4)">${esc(r.dommer_epost)}</span>
       </td>
       <td>${fmtDato(r.kampdato)}</td>
-      <td style="font-size:12px">${r.idrett==='Fotball'?'4':r.idrett==='Håndball'?'6':esc(r.idrett||'')}</td>
+      <td style="font-size:12px">${esc(avdNr(r.idrett))}</td>
       <td style="font-size:12px">${esc(r.hjemmelag)} – ${esc(r.bortelag)}</td>
       <td>${esc(r.aarstall)}</td>
       <td style="font-weight:600;color:var(--blue)">${kr(r.honorar)}</td>
@@ -1093,7 +1121,7 @@ function renderOversikt() {
         <div style="display:flex;gap:5px;align-items:center">
           ${r.status==='ny'
             ? `<button class="btn btn-green btn-sm" onclick="oppdaterStatus('${r.id}','godkjent')">Godkjenn</button>
-               <button class="btn btn-sm" style="background:var(--red-light);color:var(--red);border:1px solid var(--red-border)" onclick="oppdaterStatus('${r.id}','avvist')">Avvis</button>`
+               <button class="btn btn-outline btn-sm" style="background:var(--red-light);color:var(--red);border:1px solid var(--red-border)" onclick="oppdaterStatus('${r.id}','avvist')">Avvis</button>`
             : r.status==='godkjent'
             ? `<span class="badge badge-paid">Godkjent</span>${r.behandlet_av ? `<span style="font-size:11px;font-weight:700;color:var(--green);margin-left:4px">${initialFraEpost(r.behandlet_av)}</span>` : ''}`
             : r.status==='eksportert'
@@ -1310,7 +1338,6 @@ async function downloadExcel(kunNye) {
     ? eksportData.filter(r => r.status === 'godkjent')
     : eksportData.filter(r => r.status === 'godkjent' || r.status === 'eksportert');
   if (!rows.length) { showToast('Ingen rader å eksportere'); return; }
-  const avdMap = {'Fotball':'4','Håndball':'6'};
   // Sort alphabetically by etternavn, then fornavn
   rows.sort((a,b) => {
     const enA = (a.dommer_etternavn || a.dommer_navn.split(' ').slice(-1)[0] || '').toLowerCase();
@@ -1325,7 +1352,7 @@ async function downloadExcel(kunNye) {
     'Fornavn':      r.dommer_fornavn || r.dommer_navn.split(' ')[0] || '',
     'Etternavn':    r.dommer_etternavn || r.dommer_navn.split(' ').slice(1).join(' ') || '',
     'Sum':          r.honorar,
-    'Avdeling':     avdMap[r.idrett] || r.idrett || '',
+    'Avdeling':     avdNr(r.idrett),
     'Kontonummer':  r.kontonr,
     'E-post':       r.dommer_epost,
     'Telefon':      r.dommer_tlf,
@@ -1380,36 +1407,114 @@ window._doMarkerFlere = async function(ids) {
 };
 
 // ── SATSER ADMIN ─────────────────────────────────────────────────────────────
+function syncSatserFraDOM() {
+  avdelinger.forEach((a, ai) => {
+    (satser[a.navn] || []).forEach((s, i) => {
+      const n = document.getElementById(`sn_${ai}_${i}`);
+      const v = document.getElementById(`sv_${ai}_${i}`);
+      if (n) s.aarstall = n.value.trim();
+      if (v) s.sats = parseInt(v.value) || 0;
+    });
+  });
+}
+
 function renderSatser() {
-  console.log('renderSatser kalt, satser:', JSON.stringify(satser));
   const el = document.getElementById('satsListe');
-  if (!el) { console.error('satsListe element ikke funnet!'); return; }
+  if (!el) return;
   let html = '';
-  Object.entries(satser).forEach(([idrett, liste]) => {
-    html += `<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);margin:1rem 0 .5rem;padding-bottom:.35rem;border-bottom:1px solid var(--border)">${esc(idrett)}</div>`;
+  avdelinger.forEach((a, ai) => {
+    const liste = satser[a.navn] || [];
+    html += `<div style="display:flex;align-items:center;justify-content:space-between;max-width:420px;font-size:12px;font-weight:700;color:var(--text3);margin:1.2rem 0 .5rem;padding-bottom:.35rem;border-bottom:1px solid var(--border)">
+      <span>${esc(a.navn)} (avdeling ${esc(a.nr)})</span>
+      ${liste.length ? '' : `<button class="btn btn-outline btn-sm" onclick="slettAvdeling(${ai})" title="Slett avdeling"><i class="ti ti-trash"></i></button>`}
+    </div>`;
     liste.forEach((s, i) => {
-      const key = idrett + '__' + i;
-      html += `<div class="sats-row">
-        <span class="sats-name">${esc(s.aarstall)}</span>
-        <input class="sats-input" type="number" min="0" step="25" value="${s.sats}" id="sats_${key}"/>
+      html += `<div class="sats-row" style="max-width:420px">
+        <input class="sats-input" style="flex:1;width:auto;text-align:left" type="text" value="${esc(s.aarstall)}" id="sn_${ai}_${i}"/>
+        <input class="sats-input" type="number" min="0" step="25" value="${s.sats}" id="sv_${ai}_${i}"/>
         <span class="sats-kr">kr</span>
+        <button class="btn btn-outline btn-sm" onclick="slettKlasse(${ai},${i})" title="Fjern årsklasse"><i class="ti ti-x"></i></button>
       </div>`;
     });
+    html += `<button class="btn btn-outline btn-sm" style="margin-top:6px" onclick="leggTilKlasse(${ai})"><i class="ti ti-plus"></i>Legg til årsklasse</button>`;
   });
   el.innerHTML = html;
 }
 
+function leggTilKlasse(ai) {
+  syncSatserFraDOM();
+  const navn = avdelinger[ai].navn;
+  if (!satser[navn]) satser[navn] = [];
+  satser[navn].push({aarstall:'', sats:0});
+  renderSatser();
+  const i = satser[navn].length - 1;
+  document.getElementById(`sn_${ai}_${i}`)?.focus();
+}
+
+function slettKlasse(ai, i) {
+  syncSatserFraDOM();
+  const navn = avdelinger[ai].navn;
+  satser[navn].splice(i, 1);
+  renderSatser();
+  showToast('Fjernet – husk å lagre');
+}
+
+async function leggTilAvdeling() {
+  const navn = document.getElementById('nyAvdNavn').value.trim();
+  const nr = parseInt(document.getElementById('nyAvdNr').value);
+  if (!navn || isNaN(nr)) { showToast('Fyll inn navn og nummer'); return; }
+  if (avdelinger.some(a => a.navn.toLowerCase() === navn.toLowerCase())) { showToast('Avdelingen finnes allerede'); return; }
+  if (avdelinger.some(a => a.nr === nr)) { showToast('Avdelingsnummeret er i bruk'); return; }
+  syncSatserFraDOM();
+  const { error } = await sb.from('dommerhonorar_avdelinger').insert({nr, navn, sort_order: avdelinger.length + 1});
+  if (error) { showToast('Kunne ikke opprette avdeling'); console.error(error); return; }
+  avdelinger.push({nr, navn});
+  satser[navn] = [];
+  document.getElementById('nyAvdNavn').value = '';
+  document.getElementById('nyAvdNr').value = '';
+  byggIdrettValg();
+  renderSatser();
+  showToast('Avdeling opprettet – legg til årsklasser');
+}
+
+async function slettAvdeling(ai) {
+  const a = avdelinger[ai];
+  if ((satser[a.navn] || []).length) { showToast('Fjern årsklassene først'); return; }
+  const { error } = await sb.from('dommerhonorar_avdelinger').delete().eq('nr', a.nr);
+  if (error) { showToast('Kunne ikke slette avdeling'); console.error(error); return; }
+  avdelinger.splice(ai, 1);
+  delete satser[a.navn];
+  byggIdrettValg();
+  renderSatser();
+  showToast('Avdeling slettet');
+}
+
 async function lagreSatser() {
-  const rows = [];
-  Object.entries(satser).forEach(([idrett, liste]) => {
-    liste.forEach((s, i) => {
-      const inp = document.getElementById('sats_' + idrett + '__' + i);
-      if (inp) s.sats = parseInt(inp.value) || 0;
-      rows.push({idrett, aarstall: s.aarstall, sats: s.sats, sort_order: i});
-    });
-  });
-  const { error } = await sb.from('dommerhonorar_satser').upsert(rows, {onConflict:'idrett,aarstall'});
-  if (error) { showToast('Feil ved lagring'); console.error(error); return; }
+  syncSatserFraDOM();
+  for (const a of avdelinger) {
+    const liste = satser[a.navn] || [];
+    const navn = liste.map(s => s.aarstall);
+    if (navn.some(n => !n)) { showToast(`Årsklasse uten navn i ${a.navn}`); return; }
+    if (new Set(navn).size !== navn.length) { showToast(`Dobbelt årsklassenavn i ${a.navn}`); return; }
+  }
+  try {
+    for (const a of avdelinger) {
+      const liste = satser[a.navn] || [];
+      const rows = liste.map((s, i) => ({idrett:a.navn, aarstall:s.aarstall, sats:s.sats, sort_order:i}));
+      if (rows.length) {
+        const { error } = await sb.from('dommerhonorar_satser').upsert(rows, {onConflict:'idrett,aarstall'});
+        if (error) throw error;
+      }
+      const { data: eks, error: e2 } = await sb.from('dommerhonorar_satser').select('id,aarstall').eq('idrett', a.navn);
+      if (e2) throw e2;
+      const keep = new Set(liste.map(s => s.aarstall));
+      const slett = (eks || []).filter(r => !keep.has(r.aarstall)).map(r => r.id);
+      if (slett.length) {
+        const { error } = await sb.from('dommerhonorar_satser').delete().in('id', slett);
+        if (error) throw error;
+      }
+    }
+  } catch(error) { showToast('Feil ved lagring'); console.error(error); return; }
   showToast('Satser lagret');
 }
 
@@ -1469,7 +1574,7 @@ function renderHistorikk() {
       <tr>
         <td><input type="checkbox" class="hist-cb-${i}" value="${r.id}" onchange="oppdaterHistBulkBar(${i})" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"/></td>
         <td>${fmtDato(r.kampdato)}</td>
-        <td style="font-size:12px">${r.idrett==='Fotball'?'4':r.idrett==='Håndball'?'6':esc(r.idrett||'')}</td>
+        <td style="font-size:12px">${esc(avdNr(r.idrett))}</td>
         <td style="font-size:12px">${esc(r.hjemmelag)} – ${esc(r.bortelag)}</td>
         <td>${esc(r.aarstall)}</td>
         <td style="font-weight:600;color:var(--blue)">${kr(r.honorar)}</td>
@@ -1522,7 +1627,7 @@ function renderHistorikk() {
       <div class="hist-body">
         <div id="histBulkBar_${i}" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 1.125rem;background:var(--blue-light);border-bottom:1px solid var(--blue-border)">
           <span id="histBulkCount_${i}" style="font-size:13px;font-weight:600;color:var(--blue);flex:1"></span>
-          <button class="btn btn-sm" style="background:var(--card);color:var(--red);border:1px solid var(--red-border)" onclick="bulkSlettHist(${i})"><i class="ti ti-trash"></i>Slett valgte</button>
+          <button class="btn btn-outline btn-sm" style="background:var(--card);color:var(--red);border:1px solid var(--red-border)" onclick="bulkSlettHist(${i})"><i class="ti ti-trash"></i>Slett valgte</button>
         </div>
         <div class="table-wrap" style="border:none;border-radius:0">
           <table>
