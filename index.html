@@ -122,6 +122,7 @@ thead th{background:var(--bg);padding:10px 12px;text-align:left;font-size:11px;f
 tbody tr{border-bottom:1px solid var(--border)}
 tbody tr:last-child{border-bottom:none}
 tbody tr:hover{background:var(--bg)}
+tbody tr.fargerad > td{background:inherit}
 tbody td{padding:11px 12px;vertical-align:middle;color:var(--text2)}
 tbody td strong{color:var(--text);font-weight:600}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;flex-shrink:0}
@@ -425,7 +426,7 @@ tr.rad-eksportert:hover { opacity: 1; }
           <span class="filter-label">Status:</span>
           <select class="filter-select" id="fil_status" onchange="loadOversikt()">
             <option value="">Alle</option>
-            <option value="ny">Nye</option>
+            <option value="ny" selected>Nye</option>
             <option value="godkjent">Godkjent</option>
             <option value="avvist">Avvist</option>
             <option value="eksportert">Eksportert</option>
@@ -1062,7 +1063,7 @@ function sorter(kol) {
 }
 
 function nullstillFilter() {
-  document.getElementById('fil_status').value = '';
+  document.getElementById('fil_status').value = 'ny';
   document.getElementById('fil_idrett').value = '';
   document.getElementById('fil_aar').value = '';
   document.getElementById('fil_mnd').value = '';
@@ -1184,7 +1185,7 @@ function renderOversikt() {
   tbody.innerHTML = allRegninger.map(r => {
     const dup = isDuplikat(r, allRegninger);
     return `
-    <tr class="${r.status==='eksportert' ? 'rad-eksportert' : ''}" style="background:${dup ? 'var(--yellow-light)' : idrettFarge(r.idrett).bg};box-shadow:inset 4px 0 0 ${dup ? '#e5c95a' : idrettFarge(r.idrett).kant}">
+    <tr class="fargerad ${r.status==='eksportert' ? 'rad-eksportert' : ''}" style="background:${dup ? 'var(--yellow-light)' : idrettFarge(r.idrett).bg}">
       <td style="width:32px">
         <input type="checkbox" class="rad-cb" value="${r.id}" data-status="${r.status}" onchange="oppdaterBulkBar()" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer"/>
       </td>
